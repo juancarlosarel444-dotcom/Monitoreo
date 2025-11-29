@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Monitoreo de Plagas — v2.7</title>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI, Tahoma, Geneva, Verdana, sans-serif}
+        body{background:#f0f8f0;color:#333;padding:10px}
+        .container{max-width:900px;margin:0 auto;padding:15px}
+        header{background:#2e7d32;color:#fff;padding:15px;border-radius:10px;text-align:center;margin-bottom:18px;box-shadow:0 4px 6px rgba(0,0,0,.08)}
+        h1{font-size:1.6rem;margin-bottom:6px}
+        .subtitle{opacity:.9;font-size:.95rem}
+        .card{background:#fff;border-radius:10px;padding:15px;margin-bottom:18px;box-shadow:0 2px 4px rgba(0,0,0,.04)}
+        label{display:block;margin-bottom:6px;font-weight:600;color:#2e7d32}
+        input,select,textarea{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:15px}
+        button{background:#2e7d32;color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+        button:hover{background:#1b5e20}
+        .secondary-btn{background:#f57c00}
+        .danger-btn{background:#c62828}
+        .info-btn{background:#1565c0}
+
+        /* Tarjetas con imágenes */
+        .plagas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+        .plaga-item{background:#fff;border-radius:8px;padding:8px;border:1px solid #eee;display:flex;flex-direction:column;align-items:center;cursor:pointer}
+        .plaga-item img{width:70px;height:70px;object-fit:cover;border-radius:6px;margin-bottom:8px}
+        .plaga-name{font-size:0.9rem;text-align:center;color:#333}
+        .plaga-desc{display:none;background:#fff;border:1px solid #eee;padding:10px;border-radius:6px;margin-top:8px;font-size:0.9rem;width:100%}
+        .plaga-desc p{margin-bottom:8px}
+        .plaga-desc strong{color:#2e7d32}
+
+        /* Sección desplegable */
+        .section-collapsible{width:100%;text-align:left;background:#7b1fa2;color:white;padding:12px;border-radius:8px;border:none;font-size:16px;cursor:pointer;margin-bottom:8px}
+        .section-collapsible:hover{background:#6a1b9a}
+        .section-content{display:none;margin-bottom:10px}
+
+        /* NUEVAS TARJETAS C2 (chips redondeados) */
+        .chips-container{
+            display:flex;
+            flex-wrap:wrap;
+            gap:10px;
+            margin-top:10px;
+        }
+        .chip{
+            padding:8px 14px;
+            border-radius:25px;
+            background:#e8eaf6;
+            color:#3f51b5;
+            font-weight:600;
+            cursor:pointer;
+            border:1px solid #c5cae9;
+            transition:0.2s;
+            user-select:none;
+        }
+        .chip:hover{
+            background:#c5cae9;
+        }
+
+        /* Plagas del formulario */
+        .plaga-entry{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+        .remove-plaga{background:#c62828;color:#fff;border:none;border-radius:50%;width:30px;height:30px;cursor:pointer}
+
+        table{width:100%;border-collapse:collapse;margin-top:10px}
+        th,td{padding:10px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
+        th{background:#e8f5e9;color:#2e7d32}
+
+        @media(max-width:600px){
+            .plagas-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>Monitoreo de Plagas</h1>
+        <div class="subtitle">Registro de observaciones en campo — v2.7</div>
+    </header>
+
+    <!-- Ubicación -->
+    <div class="card">
+        <h2>Ubicación Actual</h2>
+        <div style="background:#e3f2fd;padding:10px;border-radius:8px;border-left:4px solid #1565c0;margin-bottom:10px">
+            <div style="display:flex;flex-wrap:wrap;gap:12px">
+                <div><strong style="color:#1565c0">Bloque:</strong> <span id="current-bloque">-</span></div>
+                <div><strong style="color:#1565c0">Punto:</strong> <span id="current-punto">-</span></div>
+                <div><strong style="color:#1565c0">Temperatura:</strong> <span id="current-temperatura">-</span></div>
+                <div><strong style="color:#1565c0">Humedad:</strong> <span id="current-humedad">-</span></div>
+                <div><strong style="color:#1565c0">Viento:</strong> <span id="current-viento">-</span></div>
+            </div>
+        </div>
+        <button id="change-location-btn" class="info-btn">Cambiar Ubicación</button>
+    </div>
+
+    <!-- Form ubicación -->
+    <div class="card" id="location-form-card" style="display:none">
+        <h2>Configurar Ubicación</h2>
+        <form id="location-form">
+            <label for="bloque">Número de Bloque</label>
+            <input id="bloque" type="number" required min="1">
+
+            <label for="punto" style="margin-top:8px">Punto</label>
+            <input id="punto" type="text" required placeholder="Ej: SS, N, E, O">
+
+            <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
+                <div style="flex:1">
+                    <label for="temperatura">Temperatura (°C)</label>
+                    <input id="temperatura" type="number" step="0.1">
+                </div>
+                <div style="flex:1">
+                    <label for="humedad">Humedad (%)</label>
+                    <input id="humedad" type="number" min="0" max="100">
+                </div>
+                <div style="flex:1">
+                    <label for="viento">Viento (km/h)</label>
+                    <input id="viento" type="number" step="0.1" min="0">
+                </div>
+            </div>
+
+            <div class="actions" style="margin-top:10px">
+                <button type="submit">Guardar Ubicación</button>
+                <button type="button" id="cancel-location-btn" class="secondary-btn">Cancelar</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Nuevo registro -->
+    <div class="card">
+        <h2>Nuevo Registro de Plagas</h2>
+
+        <!-- Guía con imágenes -->
+        <button class="section-collapsible" data-target="#guia-imagen">Guía de Plagas y Enfermedades (Imágenes)</button>
+        <div id="guia-imagen" class="section-content">
+            <div style="margin-bottom:8px;color:#6a1b9a;font-weight:700">Haz clic para abrir descripción; doble clic para agregar la plaga al registro</div>
+            <div id="plagas-list" class="plagas-grid"></div>
+        </div>
+
+        <!-- NUEVO APARTADO -->
+        <button class="section-collapsible" data-target="#nombres-plagas">Nombres de Plagas (Solo Texto)</button>
+        <div id="nombres-plagas" class="section-content">
+            <div style="margin-bottom:8px;color:#5e35b1;font-weight:700">Haz clic en un nombre para agregarlo al registro</div>
+
+            <div id="chips-container" class="chips-container"></div>
+        </div>
+
+        <!-- Formulario de ingreso -->
+        <form id="monitoring-form" style="margin-top:10px">
+            <label>Plagas y Daños</label>
+            <button type="button" id="add-plaga-btn" class="info-btn" style="margin:8px 0">+ Agregar otra plaga</button>
+
+            <div id="plagas-container">
+                <div class="plaga-entry">
+                    <input class="plaga-input" type="text" required placeholder="Ej: Araña roja">
+                    <input class="danio-input" type="number" required min="0" placeholder="Daño">
+                    <button type="button" class="remove-plaga" style="display:none">×</button>
+                </div>
+            </div>
+
+            <div style="margin-top:12px">
+                <button type="submit" id="submit-btn" disabled>Guardar Registro (Configura ubicación)</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Registros -->
+    <div class="card">
+        <h2>Registros Guardados</h2>
+        <div id="empty-state" style="padding:10px;color:#757575">No hay registros guardados.</div>
+
+        <table id="records-table" style="display:none">
+            <thead>
+                <tr><th>Bloque</th><th>Punto</th><th>Plaga</th><th>Daño</th><th>Temp.</th><th>Hum.</th><th>Viento</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="records-body"></tbody>
+        </table>
+
+        <div class="actions" style="margin-top:10px">
+            <button id="export-btn" class="secondary-btn" style="display:none">Exportar a CSV</button>
+            <button id="clear-btn" class="danger-btn" style="display:none">Limpiar Todo</button>
+        </div>
+    </div>
+    
+    <footer style="text-align:center;color:#757575;margin-top:12px">Aplicación de Monitoreo — Datos guardados localmente</footer>
+</div>
+
+<script>
+/* LISTA DE PLAGAS */
+const plagasComunes = [
+    "Mosca blanca","Chicharrita","Araña roja","Ácaro dos manchas","Ácaro cristalino",
+    "Asperisporium","Mosca del ovario","Minador de fruto","Piojo harinoso",
+    "Tiro de munición","Micosphaerella","Nematodos","Phytophtora","Fungus"
+];
+
+/* PARA GUIA DE IMÁGENES con descripciones completas - IMÁGENES LOCALES */
+const plagasConImg = [
+    { 
+        nombre: "Mosca blanca", 
+        img: "mosca_blanca.jpg", 
+        descripcion: "<strong>Descripción:</strong> Insecto chupador de pequeño tamaño (1-2 mm) de color blanco amarillento. Se localiza principalmente en el envés de las hojas.<br><strong>Daño que ocasiona:</strong> Produce melaza que favorece el desarrollo de fumagina, reduciendo la capacidad fotosintética de la planta. Puede transmitir virus." 
+    },
+    { 
+        nombre: "Chicharrita", 
+        img: "Chicharrita.jpg", 
+        descripcion: "<strong>Descripción:</strong> Hemíptero saltador de 3-4 mm de longitud, de color variable según la especie.<br><strong>Daño que ocasiona:</strong> Produce amarillamiento y enrollamiento de hojas. Transmite enfermedades virales como el virus del enrollamiento de la hoja." 
+    },
+    { 
+        nombre: "Araña roja", 
+        img: "Araña_roja.jpg", 
+        descripcion: "<strong>Descripción:</strong> Ácaro de aproximadamente 0.5 mm, de color rojizo. Forma colonias en el envés de las hojas.<br><strong>Daño que ocasiona:</strong> Produce punteaduras cloróticas que se convierten en bronceado foliar, defoliación prematura y reducción del vigor de la planta." 
+    },
+    { 
+        nombre: "Ácaro dos manchas", 
+        img: "Ácaro_de_2_manchas.jpg", 
+        descripcion: "<strong>Descripción:</strong> Ácaro de color amarillo-verdoso con dos manchas oscuras características en el dorso.<br><strong>Daño que ocasiona:</strong> Ocasiona moteado foliar, decoloración y en casos severos defoliación completa, afectando la producción y calidad de los frutos." 
+    },
+    { 
+        nombre: "Ácaro cristalino", 
+        img: "Ácaro_cristalino.jpg", 
+        descripcion: "<strong>Descripción:</strong> Ácaro de pequeño tamaño, casi transparente, difícil de detectar a simple vista.<br><strong>Daño que ocasiona:</strong> Produce decoloración plateada en hojas, reduce el área fotosintética y puede causar caída prematura de hojas." 
+    },
+    { 
+        nombre: "Asperisporium", 
+        img: "Asperisporium.jpg", 
+        descripcion: "<strong>Descripción:</strong> Hongo que forma manchas circulares de color pardo oscuro en hojas.<br><strong>Daño que ocasiona:</strong> Causa manchas foliares que reducen la capacidad fotosintética, defoliación prematura y disminución del rendimiento." 
+    },
+    { 
+        nombre: "Mosca del ovario", 
+        img: "Mosca_del_ovario.jpg", 
+        descripcion: "<strong>Descripción:</strong> Mosca pequeña cuyas larvas se desarrollan dentro de los frutos.<br><strong>Daño que ocasiona:</strong> Produce frutos abortados, deformaciones y caída prematura de frutos, afectando directamente la producción." 
+    },
+    { 
+        nombre: "Minador de fruto", 
+        img: "Minador_de_fruto.jpg", 
+        descripcion: "<strong>Descripción:</strong> Larva que forma galerías dentro del fruto, dejando excrementos visibles.<br><strong>Daño que ocasiona:</strong> Ocasiona daño directo al fruto, depreciación comercial, pudriciones secundarias y caída prematura." 
+    },
+    { 
+        nombre: "Piojo harinoso", 
+        img: "Piojo_Harinoso.jpg", 
+        descripcion: "<strong>Descripción:</strong> Insecto chupador cubierto por una sustancia cerosa blanquecina.<br><strong>Daño que ocasiona:</strong> Produce melaza que favorece fumagina, debilita la planta y puede transmitir virus." 
+    },
+    { 
+        nombre: "Tiro de munición", 
+        img: "Tiro_de_munición.jpg", 
+        descripcion: "<strong>Descripción:</strong> Síntoma que se manifiesta como pequeñas perforaciones circulares en las hojas.<br><strong>Daño que ocasiona:</strong> Reduce el área foliar fotosintética, debilita la planta y favorece la entrada de patógenos secundarios." 
+    },
+    { 
+        nombre: "Micosphaerella", 
+        img: "Micosphaerella.jpg", 
+        descripcion: "<strong>Descripción:</strong> Hongo que produce manchas foliares de diferentes tamaños y colores.<br><strong>Daño que ocasiona:</strong> Causa defoliación, reduce la capacidad fotosintética y afecta el desarrollo y calidad de los frutos." 
+    },
+    { 
+        nombre: "Nematodos", 
+        img: "Nematodos.jpg", 
+        descripcion: "<strong>Descripción:</strong> Pequeños gusanos microscópicos que parasitan las raíces.<br><strong>Daño que ocasiona:</strong> Forman nódulos en raíces, reducen la absorción de agua y nutrientes, causan amarillamiento y disminución del vigor." 
+    },
+    { 
+        nombre: "Phytophtora", 
+        img: "Phytophthora.jpg", 
+        descripcion: "<strong>Descripción:</strong> Hongo que afecta raíces, tallos y frutos en condiciones de alta humedad.<br><strong>Daño que ocasiona:</strong> Causa pudriciones, cancros en tallos, marchitamiento y muerte regresiva de plantas." 
+    },
+    { 
+        nombre: "Fungus", 
+        img: "Fungus.jpg", 
+        descripcion: "<strong>Descripción:</strong> Término general para diversos hongos patógenos.<br><strong>Daño que ocasiona:</strong> Dependiendo de la especie, puede causar desde mildiu, oidio, antracnosis hasta podredumbres radicales y de frutos." 
+    }
+];
+
+/* DOM */
+const plagasList = document.getElementById('plagas-list');
+const chipsContainer = document.getElementById('chips-container');
+const monitoringForm = document.getElementById('monitoring-form');
+const plagasContainerDiv = document.getElementById('plagas-container');
+const addPlagaBtn = document.getElementById('add-plaga-btn');
+const submitBtn = document.getElementById('submit-btn');
+const recordsBody = document.getElementById('records-body');
+const recordsTable = document.getElementById('records-table');
+const emptyState = document.getElementById('empty-state');
+const exportBtn = document.getElementById('export-btn');
+const clearBtn = document.getElementById('clear-btn');
+
+const changeLocationBtn = document.getElementById('change-location-btn');
+const locationFormCard = document.getElementById('location-form-card');
+const locationForm = document.getElementById('location-form');
+const cancelLocationBtn = document.getElementById('cancel-location-btn');
+
+let records = JSON.parse(localStorage.getItem('monitoringRecords')) || [];
+let currentLocation = JSON.parse(localStorage.getItem('currentLocation')) || {};
+
+/* INICIO */
+renderGuiaImagenes();
+renderChips();
+updateLocalUI();
+updateRecordsDisplay();
+attachSectionCollapsibles();
+
+/* Render chips C2 */
+function renderChips(){
+    chipsContainer.innerHTML = "";
+    plagasComunes.forEach(nombre=>{
+        const chip=document.createElement("div");
+        chip.className="chip";
+        chip.textContent=nombre;
+
+        chip.onclick=()=> addPlaga(nombre);
+
+        chipsContainer.appendChild(chip);
+    });
+}
+
+/* Render guía imágenes */
+function renderGuiaImagenes(){
+    plagasList.innerHTML = '';
+    plagasConImg.forEach(p=>{
+        const div=document.createElement('div');
+        div.className='plaga-item';
+        div.innerHTML=`
+            <img src="${p.img}" alt="${p.nombre}">
+            <div class="plaga-name">${p.nombre}</div>
+            <div class="plaga-desc">${p.descripcion}</div>
+        `;
+        div.onclick=()=> {
+            const desc = div.querySelector('.plaga-desc');
+            desc.style.display = desc.style.display==="block" ? "none" : "block";
+        };
+        div.ondblclick=()=> addPlaga(p.nombre);
+
+        plagasList.appendChild(div);
+    });
+}
+
+/* Secciones colapsables - top level */
+function attachSectionCollapsibles(){
+    document.querySelectorAll('.section-collapsible').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const target = document.querySelector(btn.dataset.target);
+            if(!target) return;
+            target.style.display = target.style.display === 'block' ? 'none' : 'block';
+        });
+    });
+}
+
+/* Agregar plaga al formulario */
+function addPlaga(nombre){
+    const inputs = document.querySelectorAll('.plaga-input');
+    const danios = document.querySelectorAll('.danio-input');
+
+    for(let i=0;i<inputs.length;i++){
+        if(!inputs[i].value.trim()){
+            inputs[i].value=nombre;
+            danios[i].focus();
+            return;
+        }
+    }
+
+    addNewField();
+    const last = document.querySelectorAll('.plaga-input');
+    last[last.length-1].value=nombre;
+}
+
+/* Agregar campo extra */
+function addNewField(){
+    const div=document.createElement('div');
+    div.className="plaga-entry";
+    div.innerHTML=`
+        <input class="plaga-input" type="text" required>
+        <input class="danio-input" type="number" min="0" required placeholder="Daño">
+        <button type="button" class="remove-plaga">×</button>
+    `;
+    plagasContainerDiv.appendChild(div);
+
+    updateRemoveButtons();
+}
+
+addPlagaBtn.onclick=addNewField;
+
+/* Mostrar/ocultar eliminar */
+function updateRemoveButtons(){
+    const items=document.querySelectorAll('.plaga-entry');
+    const btns=document.querySelectorAll('.remove-plaga');
+    btns.forEach(b=> b.style.display = items.length>1 ? "block" : "none");
+    btns.forEach(b=> b.onclick=()=> { 
+        if(items.length>1) {
+            b.parentElement.remove(); 
+            updateRemoveButtons(); 
+        } else {
+            alert('Debe haber al menos una plaga en el formulario.');
+        }
+    });
+}
+
+/* Manejo ubicacion */
+changeLocationBtn.addEventListener('click', () => {
+    // precargar si hay valores
+    if(currentLocation.bloque){
+        document.getElementById('bloque').value = currentLocation.bloque;
+        document.getElementById('punto').value = currentLocation.punto || '';
+        document.getElementById('temperatura').value = currentLocation.temperatura || '';
+        document.getElementById('humedad').value = currentLocation.humedad || '';
+        document.getElementById('viento').value = currentLocation.viento || '';
+    }
+    locationFormCard.style.display = 'block';
+});
+
+cancelLocationBtn.addEventListener('click', () => {
+    locationFormCard.style.display = 'none';
+});
+
+locationForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    currentLocation = {
+        bloque: document.getElementById('bloque').value,
+        punto: document.getElementById('punto').value,
+        temperatura: document.getElementById('temperatura').value,
+        humedad: document.getElementById('humedad').value,
+        viento: document.getElementById('viento').value
+    };
+    localStorage.setItem('currentLocation', JSON.stringify(currentLocation));
+    updateLocalUI();
+    locationFormCard.style.display = 'none';
+});
+
+/* Actualizar UI */
+function updateLocalUI(){
+    const cb=document.getElementById('current-bloque');
+    const cp=document.getElementById('current-punto');
+    const ct=document.getElementById('current-temperatura');
+    const ch=document.getElementById('current-humedad');
+    const cv=document.getElementById('current-viento');
+
+    if(currentLocation.bloque){
+        cb.textContent=currentLocation.bloque;
+        cp.textContent=currentLocation.punto||"-";
+        ct.textContent=currentLocation.temperatura?currentLocation.temperatura+"°C":"-";
+        ch.textContent=currentLocation.humedad?currentLocation.humedad+"%":"-";
+        cv.textContent=currentLocation.viento?currentLocation.viento+" km/h":"-";
+        submitBtn.disabled=false;
+        submitBtn.textContent="Guardar Registro";
+    } else {
+        cb.textContent=cp.textContent=ct.textContent=ch.textContent=cv.textContent="-";
+        submitBtn.disabled=true;
+        submitBtn.textContent="Guardar Registro (Configura ubicación)";
+    }
+}
+
+/* Envío del formulario de monitoreo */
+monitoringForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(!currentLocation || !currentLocation.bloque){
+        alert('Debe configurar una ubicación primero.');
+        changeLocationBtn.click();
+        return;
+    }
+
+    const plagaInputs = document.querySelectorAll('.plaga-input');
+    const danioInputs = document.querySelectorAll('.danio-input');
+    let hasValid = false;
+
+    for(let i=0;i<plagaInputs.length;i++){
+        const nombre = plagaInputs[i].value.trim();
+        const danio = danioInputs[i] ? danioInputs[i].value : '';
+        if(nombre && danio !== ''){
+            records.push({
+                id: Date.now() + i,
+                bloque: currentLocation.bloque,
+                punto: currentLocation.punto,
+                temperatura: currentLocation.temperatura,
+                humedad: currentLocation.humedad,
+                viento: currentLocation.viento,
+                plaga: nombre,
+                danio: parseInt(danio),
+                fecha: new Date().toLocaleString()
+            });
+            hasValid = true;
+        }
+    }
+
+    if(!hasValid){
+        alert('Ingresa al menos una plaga con su daño correspondiente.');
+        return;
+    }
+
+    localStorage.setItem('monitoringRecords', JSON.stringify(records));
+    updateRecordsDisplay();
+
+    // limpiar inputs (dejar uno vacío)
+    const entries = document.querySelectorAll('.plaga-entry');
+    entries.forEach((entry, idx) => {
+        entry.querySelector('.plaga-input').value = idx === 0 ? '' : '';
+        const d = entry.querySelector('.danio-input');
+        if(d) d.value = '';
+    });
+    updateRemoveButtons();
+    alert('Registro guardado correctamente.');
+});
+
+/* Mostrar registros */
+function updateRecordsDisplay(){
+    recordsBody.innerHTML = '';
+    if(records.length === 0){
+        emptyState.style.display = 'block';
+        recordsTable.style.display = 'none';
+        exportBtn.style.display = 'none';
+        clearBtn.style.display = 'none';
+        return;
+    }
+    emptyState.style.display = 'none';
+    recordsTable.style.display = 'table';
+    exportBtn.style.display = 'inline-block';
+    clearBtn.style.display = 'inline-block';
+
+    records.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${r.bloque}</td>
+            <td>${r.punto || '-'}</td>
+            <td>${r.plaga}</td>
+            <td>${r.danio}</td>
+            <td>${r.temperatura || '-'}</td>
+            <td>${r.humedad || '-'}</td>
+            <td>${r.viento || '-'}</td>
+            <td><button class="delete-btn" data-id="${r.id}">Eliminar</button></td>
+        `;
+        recordsBody.appendChild(tr);
+    });
+
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = parseInt(btn.dataset.id);
+            if(confirm('¿Eliminar este registro?')){
+                records = records.filter(x => x.id !== id);
+                localStorage.setItem('monitoringRecords', JSON.stringify(records));
+                updateRecordsDisplay();
+            }
+        });
+    });
+}
+
+/* Exportar a CSV */
+exportBtn.addEventListener('click', () => {
+    if(records.length === 0) { alert('No hay registros para exportar.'); return; }
+    const BOM = '\uFEFF';
+    let csv = BOM + 'Bloque,Punto,Plaga,Daño,Temp,Hum,Viento,Fecha\n';
+    records.forEach(r => {
+        csv += `"${r.bloque}","${r.punto || ''}","${r.plaga}","${r.danio}","${r.temperatura || ''}","${r.humedad || ''}","${r.viento || ''}","${r.fecha}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monitoreo_plagas_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+});
+
+/* Limpiar todo */
+clearBtn.addEventListener('click', () => {
+    if(confirm('¿Eliminar TODOS los registros? Esta acción no se puede deshacer.')){
+        records = [];
+        localStorage.removeItem('monitoringRecords');
+        updateRecordsDisplay();
+    }
+});
+
+/* Cargar desde storage al iniciar */
+(function loadStorage(){
+    const saved = JSON.parse(localStorage.getItem('monitoringRecords'));
+    if(saved && Array.isArray(saved)) records = saved;
+    const loc = JSON.parse(localStorage.getItem('currentLocation'));
+    if(loc) currentLocation = loc;
+})();
+
+/* Inicial updates */
+updateLocalUI();
+updateRecordsDisplay();
+</script>
+</body>
+</html>
